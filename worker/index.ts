@@ -215,9 +215,9 @@ function getClientIp(request: Request): string {
 
 function getPaymentConfig(env: Env): PaymentConfig {
   return {
-    abaReceiver: env.PAYMENT_RECEIVER_ABA?.trim() || 'CLUBKHMER Network',
-    wingReceiver: env.PAYMENT_RECEIVER_WING?.trim() || '012 000 000',
-    bankReceiver: env.PAYMENT_RECEIVER_BANK?.trim() || 'ACLEDA / ABA USD Account',
+    abaReceiver: env.PAYMENT_RECEIVER_ABA?.trim() || 'SAN SIVANN',
+    wingReceiver: env.PAYMENT_RECEIVER_WING?.trim() || 'SAN SIVANN (KHQR)',
+    bankReceiver: env.PAYMENT_RECEIVER_BANK?.trim() || 'SAN SIVANN (ABA / ACLEDA / Wing / KHQR)',
     khrRate: KHR_PER_USD,
   };
 }
@@ -285,6 +285,7 @@ function mapOrderRow(row: Record<string, unknown>): StoreOrder {
     targetServer: String(row.target_server) as ServerKey,
     contactEmail: String(row.contact_email),
     paymentMethod: String(row.payment_method) as PaymentMethod,
+    sourceBank: row.source_bank ? String(row.source_bank) : undefined,
     paymentReference: String(row.payment_reference),
     items,
     totalUsd: Number(row.total_usd),
@@ -613,6 +614,7 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
       targetServer: parsed.data.targetServer,
       contactEmail: parsed.data.contactEmail,
       paymentMethod: parsed.data.paymentMethod,
+      sourceBank: parsed.data.sourceBank,
       paymentReference: parsed.data.paymentReference,
       items: totals.items,
       totalUsd: totals.totalUsd,
@@ -627,9 +629,9 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
       .prepare(
         `INSERT INTO orders (
           id, player_name, account_type, player_verified, target_server, contact_email,
-          payment_method, payment_reference, items_json, total_usd, total_khr, status,
+          payment_method, source_bank, payment_reference, items_json, total_usd, total_khr, status,
           notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         order.id,
@@ -639,6 +641,7 @@ async function handleApiRequest(request: Request, env: Env): Promise<Response> {
         order.targetServer,
         order.contactEmail,
         order.paymentMethod,
+        order.sourceBank ?? null,
         order.paymentReference,
         JSON.stringify(order.items),
         order.totalUsd,

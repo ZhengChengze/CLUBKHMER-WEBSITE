@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Building2,
   Check,
   CheckCircle2,
   Clock,
   Crown,
+  Download,
   KeyRound,
   Minus,
   Package,
@@ -17,6 +19,8 @@ import {
   User,
   X,
 } from 'lucide-react';
+import type { LanguageCode } from '../hooks/useLanguage';
+import { getTranslations } from '../i18n/translations';
 import type {
   AccountType,
   CartEntry,
@@ -32,9 +36,19 @@ import {
   formatArticleDate,
   formatKhr,
   formatUsd,
-  generateQrMatrix,
   updateCartQuantity,
 } from '../utils/storeLogic';
+
+const OFFICIAL_KHQR_IMAGE =
+  '/assets/aistudio/telegram-cloud-photo-size-5-6296579557137956430-y_9521667e.jpg';
+
+const SELECTABLE_BANKS: Array<'aba' | 'acleda' | 'wing' | 'bakong_khqr' | 'other_bank'> = [
+  'aba',
+  'acleda',
+  'wing',
+  'bakong_khqr',
+  'other_bank',
+];
 
 interface RecentSupportEntry {
   id: string;
@@ -51,6 +65,7 @@ interface VerifiedPlayer {
 }
 
 interface StorePageProps {
+  lang: LanguageCode;
   store: StoreApiResponse | null;
   loading: boolean;
   error: string | null;
@@ -68,50 +83,8 @@ function CategoryGlyph({ category }: { category: string }) {
   return <Package className="h-6 w-6" />;
 }
 
-function PaymentQrCode({ seed }: { seed: string }) {
-  const matrix = useMemo(() => generateQrMatrix(seed, 21), [seed]);
-  return (
-    <div className="inline-flex flex-col items-center rounded-xl border border-slate-200 bg-white p-3">
-      <div className="mb-2 flex w-full items-center justify-between px-1 text-[10px] font-bold tracking-wide text-[#007496]">
-        <span>KHQR</span>
-        <span>USD / KHR</span>
-      </div>
-      <svg
-        viewBox="0 0 21 21"
-        className="h-36 w-36"
-        role="img"
-        aria-label={`Payment QR code for reference ${seed}`}
-      >
-        <rect width="21" height="21" fill="#FFFFFF" />
-        {matrix.map((row, r) =>
-          row.map((cell, c) =>
-            cell ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#0F172A" /> : null
-          )
-        )}
-      </svg>
-    </div>
-  );
-}
-
-const ACCOUNT_OPTIONS: Array<{ id: AccountType; label: string; hint: string }> = [
-  {
-    id: 'cracked',
-    label: 'Cracked',
-    hint: 'Offline mode: register (/register) and join CLUBKHMER before paying.',
-  },
-  {
-    id: 'premium',
-    label: 'Premium',
-    hint: 'Java Edition: joins without login or register. Checked via Mojang.',
-  },
-  {
-    id: 'bedrock',
-    label: 'Bedrock',
-    hint: 'Bedrock crossplay: joins port 19132 without login or register.',
-  },
-];
-
 export function StorePage({
+  lang,
   store,
   loading,
   error,
@@ -120,6 +93,9 @@ export function StorePage({
   onBackHome,
   onRetry,
 }: StorePageProps) {
+  const t = getTranslations(lang);
+  const st = t.store;
+
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -133,9 +109,12 @@ export function StorePage({
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [verifiedPlayer, setVerifiedPlayer] = useState<VerifiedPlayer | null>(null);
 
-  // Payment fields
+  // Payment & bank choice fields
   const [contactEmail, setContactEmail] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('aba_khqr');
+  const [paymentMethod, setPaymentMethod] = useState<
+    'aba' | 'acleda' | 'wing' | 'bakong_khqr' | 'other_bank'
+  >('aba');
+  const [customBankName, setCustomBankName] = useState('');
   const [paymentReference, setPaymentReference] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -180,15 +159,8 @@ export function StorePage({
     [filteredItems]
   );
 
-  const activeAccountMeta = ACCOUNT_OPTIONS.find((opt) => opt.id === accountType)!;
-
-  const qrSeed = useMemo(
-    () =>
-      `CLUBKHMER-${accountType}-${cartSummary.subtotalUsd.toFixed(2)}-${
-        verifiedPlayer?.username || 'PLAYER'
-      }`,
-    [accountType, cartSummary.subtotalUsd, verifiedPlayer]
-  );
+  const activeAccountMeta = st.accountTypes[accountType];
+  const activeBankMeta = st.bankOptions[paymentMethod];
 
   const resetVerification = () => {
     setVerifiedPlayer(null);
@@ -237,15 +209,29 @@ export function StorePage({
     setDrawerOpen(true);
   };
 
+  const getBankDisplayLabel = (method: PaymentMethod, sourceBank?: string) => {
+    if (sourceBank && sourceBank.trim().length > 0) return sourceBank;
+    return st.bankLabelsShort[method] ?? method;
+  };
+
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!verifiedPlayer) {
-      setFormError('Verify your in-game username first before paying.');
+      setFormError(st.verifyFirstError);
+      return;
+    }
+    if (paymentMethod === 'other_bank' && customBankName.trim().length < 2) {
+      setFormError(st.otherBankRequired);
       return;
     }
     setFormError(null);
     setSubmitting(true);
     try {
+      const selectedBankName =
+        paymentMethod === 'other_bank'
+          ? customBankName.trim()
+          : st.bankOptions[paymentMethod].label;
+
       const response = await apiRequest<{ order: StoreOrder }>('/api/orders', {
         method: 'POST',
         body: {
@@ -255,6 +241,7 @@ export function StorePage({
           targetServer: 'CLUBKHMER',
           contactEmail,
           paymentMethod,
+          sourceBank: selectedBankName,
           paymentReference,
           notes,
           items: cart.map((entry) => ({
@@ -267,6 +254,7 @@ export function StorePage({
       onUpdateCart([]);
       setCheckoutStep('receipt');
       setPaymentReference('');
+      setCustomBankName('');
       setNotes('');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to submit your order.');
@@ -279,24 +267,24 @@ export function StorePage({
     <div className={compact ? 'space-y-3' : 'space-y-3.5'}>
       <div>
         <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-          Account Type
+          {st.accountTypeLabel}
         </div>
         <div className="grid grid-cols-3 gap-1.5">
-          {ACCOUNT_OPTIONS.map((opt) => (
+          {(['cracked', 'premium', 'bedrock'] as AccountType[]).map((id) => (
             <button
-              key={opt.id}
+              key={id}
               type="button"
               onClick={() => {
-                setAccountType(opt.id);
+                setAccountType(id);
                 resetVerification();
               }}
               className={`min-h-[36px] rounded-lg border text-xs font-semibold transition-colors ${
-                accountType === opt.id
+                accountType === id
                   ? 'border-[#00b4df] bg-[#e8f8fd] text-[#007496] dark:bg-[#082c3a] dark:text-[#1abce3]'
                   : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:bg-[#0B1218] dark:text-slate-300'
               }`}
             >
-              {opt.label}
+              {st.accountTypes[id].label}
             </button>
           ))}
         </div>
@@ -310,7 +298,7 @@ export function StorePage({
           htmlFor={compact ? 'chk-verify-ign' : 'sidebar-verify-ign'}
           className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
         >
-          {accountType === 'bedrock' ? 'Bedrock Gamertag' : 'In-Game Username'}
+          {accountType === 'bedrock' ? st.bedrockGamertag : st.javaUsername}
         </label>
         <input
           id={compact ? 'chk-verify-ign' : 'sidebar-verify-ign'}
@@ -320,7 +308,7 @@ export function StorePage({
             setPlayerInput(e.target.value);
             resetVerification();
           }}
-          placeholder={accountType === 'bedrock' ? 'e.g. .PlayerName' : 'e.g. PlayerName'}
+          placeholder={accountType === 'bedrock' ? st.bedrockPlaceholder : st.javaPlaceholder}
           className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
         />
       </div>
@@ -336,7 +324,7 @@ export function StorePage({
             }}
             className="mt-0.5 h-4 w-4 shrink-0 accent-[#007496]"
           />
-          <span>I have registered and joined CLUBKHMER with this offline account.</span>
+          <span>{st.crackedConfirm}</span>
         </label>
       )}
 
@@ -354,10 +342,15 @@ export function StorePage({
           <div className="flex items-center gap-1.5 font-bold text-[#007496] dark:text-[#1abce3]">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>
-              Verified: {verifiedPlayer.username} ({verifiedPlayer.accountType})
+              {st.verifiedBadge(
+                verifiedPlayer.username,
+                st.accountTypes[verifiedPlayer.accountType].label
+              )}
             </span>
           </div>
-          <p className="mt-1 text-slate-600 dark:text-slate-300">{verifiedPlayer.notice}</p>
+          <p className="mt-1 text-slate-600 dark:text-slate-300">
+            {st.accountTypes[verifiedPlayer.accountType].verifiedNotice}
+          </p>
         </div>
       ) : (
         <button
@@ -366,7 +359,7 @@ export function StorePage({
           disabled={verifying || !playerInput.trim()}
           className="flex min-h-[40px] w-full items-center justify-center rounded-lg bg-[#007496] px-4 text-xs font-bold text-white transition-colors hover:bg-[#045e7a] disabled:opacity-50 dark:bg-[#00b4df] dark:text-slate-950 dark:hover:bg-[#1abce3]"
         >
-          {verifying ? 'Verifying...' : 'Verify Game Name'}
+          {verifying ? st.verifying : st.verifyBtn}
         </button>
       )}
     </div>
@@ -435,7 +428,7 @@ export function StorePage({
             onClick={() => addToCart(item)}
             className="flex min-h-[42px] w-full items-center justify-center rounded-lg bg-[#007496] px-4 text-sm font-bold text-white transition-colors hover:bg-[#045e7a] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#00b4df] dark:text-slate-950 dark:hover:bg-[#1abce3]"
           >
-            {item.inStock ? 'Add to Cart' : 'Out of Stock'}
+            {item.inStock ? st.addToCart : st.outOfStock}
           </button>
         </div>
       </div>
@@ -455,13 +448,13 @@ export function StorePage({
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#007496] hover:underline dark:text-[#55cceb]"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>Back to home</span>
+              <span>{t.common.backToHome}</span>
             </button>
             <h1 className="mt-3 font-display-tight text-4xl font-extrabold text-slate-900 sm:text-5xl dark:text-white">
-              CLUBKHMER Store
+              {st.title}
             </h1>
             <p className="mt-2 max-w-2xl text-base text-slate-600 dark:text-slate-300">
-              Verify your Cracked, Premium Java, or Bedrock account first before completing payment.
+              {st.subtitle}
             </p>
           </div>
 
@@ -475,7 +468,7 @@ export function StorePage({
               className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#007496] px-5 py-2 text-sm font-bold text-white transition-colors hover:bg-[#045e7a] dark:bg-[#00b4df] dark:text-slate-950 dark:hover:bg-[#1abce3] whitespace-nowrap shrink-0"
             >
               <ShoppingBag className="h-4 w-4" />
-              <span>Cart ({cartSummary.itemCount})</span>
+              <span>{st.cartBtn(cartSummary.itemCount)}</span>
             </button>
           )}
         </div>
@@ -483,12 +476,12 @@ export function StorePage({
 
       <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Left Sidebar: Always shows Verify Game Account (Cracked / Premium / Bedrock) */}
+          {/* Left Sidebar: Always shows Verify Game Account */}
           <aside className="space-y-6 lg:col-span-3">
             <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A22]">
               <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
                 <User className="h-4 w-4 text-[#007496] dark:text-[#1abce3]" />
-                <span>Verify Game Account</span>
+                <span>{st.verifyTitle}</span>
               </div>
               {renderVerificationForm(false)}
             </div>
@@ -496,7 +489,7 @@ export function StorePage({
             {!store?.comingSoon && categories.length > 1 && (
               <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#111A22]">
                 <div className="px-2 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                  Categories
+                  {st.categories}
                 </div>
                 <div className="space-y-1">
                   {categories.map((cat) => (
@@ -510,7 +503,7 @@ export function StorePage({
                           : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <span>{cat}</span>
+                      <span>{cat === 'All' ? st.allCategory : cat}</span>
                       <span className="font-mono text-xs tabular-nums opacity-80">
                         {cat === 'All'
                           ? allItems.length
@@ -524,11 +517,11 @@ export function StorePage({
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A22]">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Recent Supporters
+                {st.recentTitle}
               </h2>
               {recentOrders.length === 0 ? (
                 <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  No purchases yet. Completed orders will appear here.
+                  {st.emptyRecent}
                 </p>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
@@ -537,7 +530,7 @@ export function StorePage({
                       <div className="font-semibold text-slate-900 dark:text-white">
                         {entry.playerName}{' '}
                         <span className="font-normal capitalize text-slate-500">
-                          ({entry.accountType})
+                          ({st.accountTypes[entry.accountType]?.label ?? entry.accountType})
                         </span>
                       </div>
                       <div className="text-slate-600 dark:text-slate-400">
@@ -571,7 +564,7 @@ export function StorePage({
                   onClick={onRetry}
                   className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800"
                 >
-                  Try again
+                  {st.tryAgain}
                 </button>
               </div>
             )}
@@ -585,18 +578,18 @@ export function StorePage({
                   <Clock className="h-7 w-7" />
                 </div>
                 <h2 className="mt-5 font-display-tight text-4xl font-extrabold text-slate-900 dark:text-white">
-                  Coming soon
+                  {st.comingSoonTitle}
                 </h2>
                 <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-slate-600 dark:text-slate-300">
-                  No ranks or items are listed yet. Complete item data in{' '}
+                  {st.comingSoonBody}{' '}
                   <span className="font-mono text-sm text-[#007496] dark:text-[#55cceb]">
                     data/store-items.json
                   </span>{' '}
-                  to open the store.
+                  {st.comingSoonSuffix}
                 </p>
                 {store.reason && (
                   <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                    Current status: {store.reason}
+                    {st.comingSoonStatus(store.reason)}
                   </p>
                 )}
               </section>
@@ -605,17 +598,13 @@ export function StorePage({
             {!loading && !error && store && !store.comingSoon && (
               <div className="space-y-10">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                  <div className="text-sm text-slate-600 dark:text-slate-400">
-                    Showing{' '}
-                    <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                      {filteredItems.length}
-                    </span>{' '}
-                    package{filteredItems.length === 1 ? '' : 's'}
+                  <div className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                    {st.showingCount(filteredItems.length)}
                   </div>
 
                   <div className="relative">
                     <label htmlFor="store-search" className="sr-only">
-                      Search store items
+                      {st.searchAria}
                     </label>
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input
@@ -623,7 +612,7 @@ export function StorePage({
                       type="search"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search ranks or packs"
+                      placeholder={st.searchPlaceholder}
                       className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#00b4df] focus:outline-none sm:w-64 dark:border-slate-700 dark:bg-[#111A22] dark:text-white"
                     />
                   </div>
@@ -631,14 +620,14 @@ export function StorePage({
 
                 {filteredItems.length === 0 ? (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-12 text-center text-sm text-slate-600 dark:border-slate-800 dark:bg-[#111A22] dark:text-slate-400">
-                    No store items match your current filter.
+                    {st.emptyFiltered}
                   </div>
                 ) : (
                   <>
                     {rankItems.length > 0 && (
                       <section>
                         <h2 className="mb-4 font-display-tight text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-white">
-                          Ranks
+                          {st.ranksHeading}
                         </h2>
                         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                           {rankItems.map((item) => renderPackageCard(item, item.featured))}
@@ -649,7 +638,7 @@ export function StorePage({
                     {otherItems.length > 0 && (
                       <section>
                         <h2 className="mb-4 font-display-tight text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-white">
-                          Packages
+                          {st.packagesHeading}
                         </h2>
                         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                           {otherItems.map((item) => renderPackageCard(item, false))}
@@ -679,13 +668,13 @@ export function StorePage({
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                {checkoutStep === 'cart' && `Your Cart (${cartSummary.itemCount})`}
-                {checkoutStep === 'payment' && 'Verify & Pay'}
-                {checkoutStep === 'receipt' && 'Order Confirmed'}
+                {checkoutStep === 'cart' && st.drawerTitleCart(cartSummary.itemCount)}
+                {checkoutStep === 'payment' && st.drawerTitlePayment}
+                {checkoutStep === 'receipt' && st.drawerTitleReceipt}
               </h2>
               <button
                 type="button"
-                aria-label="Close cart drawer"
+                aria-label={t.common.close}
                 onClick={() => setDrawerOpen(false)}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
               >
@@ -698,7 +687,7 @@ export function StorePage({
                 <>
                   {cart.length === 0 ? (
                     <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
-                      Your cart is empty.
+                      {st.cartEmpty}
                     </div>
                   ) : (
                     <ul className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -709,7 +698,7 @@ export function StorePage({
                               {entry.item.name}
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400">
-                              {formatUsd(entry.item.priceUsd)} each
+                              {formatUsd(entry.item.priceUsd)} {st.each}
                             </div>
                             <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-200 p-0.5 dark:border-slate-700">
                               <button
@@ -762,13 +751,17 @@ export function StorePage({
                 <div className="space-y-5">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-[#111A22]">
                     <h3 className="mb-2 text-xs font-bold text-slate-900 dark:text-white">
-                      Step 1: Verify Game Account
+                      {st.step1Title}
                     </h3>
                     {renderVerificationForm(true)}
                   </div>
 
                   {verifiedPlayer && (
                     <form id="custom-checkout-form" onSubmit={handleCheckoutSubmit} className="space-y-4">
+                      <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                        {st.step2Title}
+                      </h3>
+
                       {formError && (
                         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
                           {formError}
@@ -777,7 +770,7 @@ export function StorePage({
 
                       <div>
                         <label htmlFor="chk-email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Receipt email
+                          {st.emailLabel}
                         </label>
                         <input
                           id="chk-email"
@@ -785,97 +778,120 @@ export function StorePage({
                           required
                           value={contactEmail}
                           onChange={(e) => setContactEmail(e.target.value)}
-                          placeholder="you@example.com"
+                          placeholder={st.emailPlaceholder}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#111A22] dark:text-white"
                         />
                       </div>
 
+                      {/* Bank Selector (ABA / ACLEDA / Wing / Bakong / Other Bank) */}
                       <div>
-                        <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Payment method
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          <Building2 className="h-3.5 w-3.5 text-[#007496] dark:text-[#1abce3]" />
+                          <span>{st.bankLabel}</span>
                         </div>
-                        <div className="mt-1.5 grid grid-cols-3 gap-2">
-                          {(
-                            [
-                              { id: 'aba_khqr', label: 'ABA KHQR' },
-                              { id: 'wing', label: 'Wing' },
-                              { id: 'bank_transfer', label: 'Bank' },
-                            ] as Array<{ id: PaymentMethod; label: string }>
-                          ).map((method) => (
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          {SELECTABLE_BANKS.map((bankId) => (
                             <button
-                              key={method.id}
+                              key={bankId}
                               type="button"
-                              onClick={() => setPaymentMethod(method.id)}
-                              className={`min-h-[40px] rounded-lg border text-xs font-semibold transition-colors ${
-                                paymentMethod === method.id
+                              onClick={() => setPaymentMethod(bankId)}
+                              className={`min-h-[40px] rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                                bankId === 'other_bank' ? 'col-span-2' : ''
+                              } ${
+                                paymentMethod === bankId
                                   ? 'border-[#00b4df] bg-[#e8f8fd] text-[#007496] dark:bg-[#082c3a] dark:text-[#1abce3]'
-                                  : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-[#111A22] dark:text-slate-300'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-[#111A22] dark:text-slate-300'
                               }`}
                             >
-                              {method.label}
+                              {st.bankOptions[bankId].label}
                             </button>
                           ))}
                         </div>
+                        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                          {activeBankMeta.hint}
+                        </p>
                       </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-[#111A22]">
-                        {paymentMethod === 'aba_khqr' && (
-                          <div className="flex flex-col items-center text-center">
-                            <PaymentQrCode seed={qrSeed} />
-                            <p className="mt-3 text-xs font-semibold text-slate-900 dark:text-white">
-                              Pay to {store?.paymentConfig.abaReceiver ?? 'CLUBKHMER Network'}
-                            </p>
-                            <p className="mt-1 font-mono text-xs tabular-nums text-slate-600 dark:text-slate-400">
-                              {formatUsd(cartSummary.subtotalUsd)} · {formatKhr(cartSummary.subtotalUsd, khrRate)}
-                            </p>
+                      {paymentMethod === 'other_bank' && (
+                        <div>
+                          <label
+                            htmlFor="chk-other-bank"
+                            className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                          >
+                            {st.otherBankLabel}
+                          </label>
+                          <input
+                            id="chk-other-bank"
+                            type="text"
+                            required
+                            minLength={2}
+                            maxLength={60}
+                            value={customBankName}
+                            onChange={(e) => setCustomBankName(e.target.value)}
+                            placeholder={st.otherBankPlaceholder}
+                            className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#111A22] dark:text-white"
+                          />
+                        </div>
+                      )}
+
+                      {/* Official Uploaded KHQR Image (SAN SIVANN) — uncropped, unedited */}
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center dark:border-slate-800 dark:bg-[#111A22]">
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                          {st.qrAmountHint}
+                        </p>
+                        <div className="mt-2 font-mono text-base font-bold tabular-nums text-[#007496] dark:text-[#1abce3]">
+                          {formatUsd(cartSummary.subtotalUsd)} · {formatKhr(cartSummary.subtotalUsd, khrRate)}
+                        </div>
+                        <div className="mt-3 flex justify-center">
+                          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
+                            <img
+                              src={OFFICIAL_KHQR_IMAGE}
+                              alt="Official CLUBKHMER KHQR code for SAN SIVANN"
+                              data-testid="official-khqr-image"
+                              className="mx-auto w-60 max-w-full rounded-lg object-contain"
+                            />
                           </div>
-                        )}
-                        {paymentMethod === 'wing' && (
-                          <div className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                            <p className="font-semibold text-slate-900 dark:text-white">
-                              Wing Account: {store?.paymentConfig.wingReceiver ?? '012 000 000'}
-                            </p>
-                            <p>
-                              Send {formatUsd(cartSummary.subtotalUsd)} ({formatKhr(cartSummary.subtotalUsd, khrRate)}) and enter the TID below.
-                            </p>
-                          </div>
-                        )}
-                        {paymentMethod === 'bank_transfer' && (
-                          <div className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
-                            <p className="font-semibold text-slate-900 dark:text-white">
-                              {store?.paymentConfig.bankReceiver ?? 'ACLEDA / ABA USD Account'}
-                            </p>
-                            <p>
-                              Transfer {formatUsd(cartSummary.subtotalUsd)} and include {verifiedPlayer.username} in the note.
-                            </p>
-                          </div>
-                        )}
+                        </div>
+                        <div className="mt-3 text-xs font-semibold text-slate-900 dark:text-white">
+                          {st.qrRecipient}: <span className="font-mono">{st.qrRecipientName}</span>
+                        </div>
+                        <a
+                          href={OFFICIAL_KHQR_IMAGE}
+                          download="CLUBKHMER-SAN-SIVANN-KHQR.jpg"
+                          className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#00b4df] hover:text-[#007496] dark:border-slate-700 dark:bg-[#0B1218] dark:text-slate-200"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>{st.downloadQr}</span>
+                        </a>
                       </div>
 
                       <div>
                         <label htmlFor="chk-ref" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Payment transaction ID / reference
+                          {st.refLabel}
                         </label>
                         <input
                           id="chk-ref"
                           type="text"
                           required
+                          minLength={4}
+                          maxLength={64}
                           value={paymentReference}
                           onChange={(e) => setPaymentReference(e.target.value)}
-                          placeholder="e.g. ABA-892410"
+                          placeholder={st.refPlaceholder}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#111A22] dark:text-white"
                         />
                       </div>
 
                       <div>
                         <label htmlFor="chk-notes" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Optional note
+                          {st.noteLabel}
                         </label>
                         <input
                           id="chk-notes"
                           type="text"
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
+                          placeholder={st.notePlaceholder}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#111A22] dark:text-white"
                         />
                       </div>
@@ -889,14 +905,20 @@ export function StorePage({
                   <div className="rounded-xl border border-[#00b4df]/30 bg-[#e8f8fd] p-5 text-center dark:bg-[#082c3a]">
                     <CheckCircle2 className="mx-auto h-10 w-10 text-[#007496] dark:text-[#1abce3]" />
                     <h3 className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
-                      Order Submitted
+                      {st.orderSubmitted}
                     </h3>
                     <p className="mt-1 font-mono text-sm font-semibold text-[#007496] dark:text-[#55cceb]">
                       {confirmedOrder.id}
                     </p>
-                    <p className="mt-2 text-xs text-slate-700 dark:text-slate-300">
-                      Delivering to <span className="font-semibold">{confirmedOrder.playerName}</span> (
-                      {confirmedOrder.accountType}) on CLUBKHMER after verifying reference{' '}
+                    <p className="mt-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                      {st.orderSummaryPrefix}{' '}
+                      <span className="font-semibold">{confirmedOrder.playerName}</span> (
+                      {st.accountTypes[confirmedOrder.accountType]?.label ?? confirmedOrder.accountType}) ·{' '}
+                      {st.orderSummaryBank}{' '}
+                      <span className="font-semibold">
+                        {getBankDisplayLabel(confirmedOrder.paymentMethod, confirmedOrder.sourceBank)}
+                      </span>{' '}
+                      {st.orderSummaryRef}{' '}
                       <span className="font-mono font-semibold">{confirmedOrder.paymentReference}</span>.
                     </p>
                   </div>
@@ -908,7 +930,7 @@ export function StorePage({
               {checkoutStep === 'cart' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-600 dark:text-slate-400">Subtotal</span>
+                    <span className="text-slate-600 dark:text-slate-400">{st.subtotal}</span>
                     <div className="text-right">
                       <div className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
                         {formatUsd(cartSummary.subtotalUsd)}
@@ -927,7 +949,7 @@ export function StorePage({
                     }}
                     className="flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#007496] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#045e7a] disabled:opacity-50 dark:bg-[#00b4df] dark:text-slate-950"
                   >
-                    Continue to Verify & Pay
+                    {st.continueBtn}
                   </button>
                 </div>
               )}
@@ -939,7 +961,7 @@ export function StorePage({
                     onClick={() => setCheckoutStep('cart')}
                     className="min-h-[44px] rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
                   >
-                    Back
+                    {t.common.back}
                   </button>
                   <button
                     type="submit"
@@ -948,10 +970,10 @@ export function StorePage({
                     className="flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-[#007496] px-4 text-sm font-semibold text-white disabled:opacity-50 dark:bg-[#00b4df] dark:text-slate-950"
                   >
                     {submitting
-                      ? 'Submitting...'
+                      ? st.submitting
                       : verifiedPlayer
-                        ? `Confirm Order (${formatUsd(cartSummary.subtotalUsd)})`
-                        : 'Verify Username First'}
+                        ? st.confirmOrder(formatUsd(cartSummary.subtotalUsd))
+                        : st.verifyFirstBtn}
                   </button>
                 </div>
               )}
@@ -965,7 +987,7 @@ export function StorePage({
                   }}
                   className="flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#007496] px-4 text-sm font-semibold text-white dark:bg-[#00b4df] dark:text-slate-950"
                 >
-                  Done
+                  {t.common.done}
                 </button>
               )}
             </div>

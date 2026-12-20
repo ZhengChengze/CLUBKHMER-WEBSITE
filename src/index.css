@@ -2,9 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Barlow Condensed", "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Barlow Condensed", "Kantumruy Pro", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Kantumruy Pro", system-ui, -apple-system, sans-serif;
+  --font-khmer: "Kantumruy Pro", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Kantumruy Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* CLUBKHMER logo-derived blue accent scale */
   --color-brand-50: #e8f8fd;
@@ -26,6 +27,16 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  html[lang="km"] {
+    font-family: var(--font-khmer);
+    line-height: 1.65;
+  }
+
+  html[lang="km"] .font-display-tight {
+    font-family: var(--font-khmer);
+    letter-spacing: 0;
   }
 
   body {

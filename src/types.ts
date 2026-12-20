@@ -94,7 +94,14 @@ export interface CartEntry {
   quantity: number;
 }
 
-export type PaymentMethod = 'aba_khqr' | 'wing' | 'bank_transfer';
+export type PaymentMethod =
+  | 'aba'
+  | 'acleda'
+  | 'wing'
+  | 'bakong_khqr'
+  | 'other_bank'
+  | 'aba_khqr'
+  | 'bank_transfer';
 export type OrderStatus = 'pending_verification' | 'completed' | 'refunded';
 
 export interface OrderLineItem {
@@ -114,6 +121,7 @@ export interface StoreOrder {
   targetServer: ServerKey;
   contactEmail: string;
   paymentMethod: PaymentMethod;
+  sourceBank?: string;
   paymentReference: string;
   items: OrderLineItem[];
   totalUsd: number;

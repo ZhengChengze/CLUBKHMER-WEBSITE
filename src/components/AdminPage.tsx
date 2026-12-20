@@ -17,23 +17,26 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import type { LanguageCode } from '../hooks/useLanguage';
+import type { ThemeMode } from '../hooks/useTheme';
+import { getTranslations } from '../i18n/translations';
 import type {
-  AccountType,
   AdminRole,
   AuthStatusResponse,
   GameMode,
   NewsArticle,
   OrderStatus,
+  PaymentMethod,
   PublicAdmin,
   ServerRecord,
   ServerScope,
   StoreFileResponse,
   StoreOrder,
 } from '../types';
-import type { ThemeMode } from '../hooks/useTheme';
 import { apiRequest } from '../utils/api';
 import { formatArticleDate, formatUsd } from '../utils/storeLogic';
 import { ClubKhmerIcon } from './BrandMark';
+import { LanguageToggle } from './LanguageToggle';
 
 type AdminTab = 'overview' | 'modes' | 'news' | 'accounts' | 'store' | 'servers';
 
@@ -42,30 +45,32 @@ interface AdminPageProps {
   currentAdmin: PublicAdmin | null;
   server: ServerRecord | undefined;
   theme: ThemeMode;
+  lang: LanguageCode;
   onSetTheme: (theme: ThemeMode) => void;
+  onSetLang: (lang: LanguageCode) => void;
   onAuthSuccess: (token: string, admin: PublicAdmin) => void;
   onLogout: () => void;
   onBackHome: () => void;
   onPublicDataChanged: () => void;
 }
 
-const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
-  cracked: 'Cracked (Offline)',
-  premium: 'Premium (Java)',
-  bedrock: 'Bedrock',
-};
-
 export function AdminPage({
   token,
   currentAdmin,
   server,
   theme,
+  lang,
   onSetTheme,
+  onSetLang,
   onAuthSuccess,
   onLogout,
   onBackHome,
   onPublicDataChanged,
 }: AdminPageProps) {
+  const t = getTranslations(lang);
+  const at = t.admin;
+  const st = t.store;
+
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -144,11 +149,11 @@ export function AdminPage({
       const status = await apiRequest<AuthStatusResponse>('/api/auth/status');
       setAuthStatus(status);
     } catch {
-      setAuthError('Unable to reach the authentication server.');
+      setAuthError(at.authReachError);
     } finally {
       setAuthLoading(false);
     }
-  }, []);
+  }, [at.authReachError]);
 
   const loadAdminWorkspace = useCallback(async () => {
     if (!token) return;
@@ -185,7 +190,7 @@ export function AdminPage({
     e.preventDefault();
     setAuthError(null);
     if (password !== confirmPassword) {
-      setAuthError('Passwords do not match.');
+      setAuthError(at.passwordsMismatch);
       return;
     }
     setAuthBusy(true);
@@ -265,14 +270,14 @@ export function AdminPage({
           token,
           body: payload,
         });
-        showNotice('ok', 'Game mode updated.');
+        showNotice('ok', at.notices.modeUpdated);
       } else {
         await apiRequest('/api/admin/modes', {
           method: 'POST',
           token,
           body: payload,
         });
-        showNotice('ok', 'Game mode created.');
+        showNotice('ok', at.notices.modeCreated);
       }
       resetModeForm();
       await loadAdminWorkspace();
@@ -287,7 +292,7 @@ export function AdminPage({
     try {
       await apiRequest(`/api/admin/modes/${id}`, { method: 'DELETE', token });
       if (editingModeId === id) resetModeForm();
-      showNotice('ok', 'Game mode removed.');
+      showNotice('ok', at.notices.modeDeleted);
       await loadAdminWorkspace();
       onPublicDataChanged();
     } catch (err) {
@@ -339,14 +344,14 @@ export function AdminPage({
           token,
           body: payload,
         });
-        showNotice('ok', 'News article updated.');
+        showNotice('ok', at.notices.newsUpdated);
       } else {
         await apiRequest('/api/admin/news', {
           method: 'POST',
           token,
           body: payload,
         });
-        showNotice('ok', 'News article published.');
+        showNotice('ok', at.notices.newsPublished);
       }
       resetNewsForm();
       await loadAdminWorkspace();
@@ -361,7 +366,7 @@ export function AdminPage({
     try {
       await apiRequest(`/api/admin/news/${id}`, { method: 'DELETE', token });
       if (editingNewsId === id) resetNewsForm();
-      showNotice('ok', 'News article deleted.');
+      showNotice('ok', at.notices.newsDeleted);
       await loadAdminWorkspace();
       onPublicDataChanged();
     } catch (err) {
@@ -388,7 +393,7 @@ export function AdminPage({
       setNewAdminDisplay('');
       setNewAdminPassword('');
       setNewAdminRole('editor');
-      showNotice('ok', 'Admin account created.');
+      showNotice('ok', at.notices.adminCreated);
       await loadAdminWorkspace();
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Unable to create admin account.');
@@ -403,7 +408,7 @@ export function AdminPage({
         token,
         body: { active: !target.active },
       });
-      showNotice('ok', `${target.username} ${target.active ? 'disabled' : 'enabled'}.`);
+      showNotice('ok', at.notices.adminToggled(target.username, target.active));
       await loadAdminWorkspace();
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Unable to update admin status.');
@@ -421,7 +426,7 @@ export function AdminPage({
       });
       setResetTargetId(null);
       setResetPasswordValue('');
-      showNotice('ok', 'Admin password updated.');
+      showNotice('ok', at.notices.adminPasswordUpdated);
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Unable to reset password.');
     }
@@ -434,7 +439,7 @@ export function AdminPage({
         method: 'DELETE',
         token,
       });
-      showNotice('ok', `Deleted admin account ${target.username}.`);
+      showNotice('ok', at.notices.adminDeleted(target.username));
       await loadAdminWorkspace();
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Unable to delete admin account.');
@@ -450,7 +455,7 @@ export function AdminPage({
         token,
         body: { status },
       });
-      showNotice('ok', `Order ${orderId} updated.`);
+      showNotice('ok', at.notices.orderUpdated(orderId));
       await loadAdminWorkspace();
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Unable to update order.');
@@ -470,9 +475,7 @@ export function AdminPage({
       });
       showNotice(
         'ok',
-        res.comingSoon
-          ? 'Store file saved — public store now displays "Coming soon".'
-          : `Store file saved with ${res.itemCount} active item(s).`
+        res.comingSoon ? at.notices.storeEmptySaved : at.notices.storeActiveSaved(res.itemCount)
       );
       await loadAdminWorkspace();
       onPublicDataChanged();
@@ -502,7 +505,7 @@ export function AdminPage({
           tagline: serverTagline.trim(),
         },
       });
-      showNotice('ok', 'Server settings saved. Live IP check refreshed.');
+      showNotice('ok', at.notices.serverSaved);
       onPublicDataChanged();
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Unable to save server settings.');
@@ -522,14 +525,17 @@ export function AdminPage({
       });
       showNotice(
         'ok',
-        nextStatus === 'maintenance'
-          ? 'CLUBKHMER switched to maintenance mode.'
-          : 'CLUBKHMER returned to live IP status checks.'
+        nextStatus === 'maintenance' ? at.notices.serverMaintOn : at.notices.serverMaintOff
       );
       onPublicDataChanged();
     } catch (err) {
       showNotice('err', err instanceof Error ? err.message : 'Unable to update server status.');
     }
+  };
+
+  const getOrderBankLabel = (method: PaymentMethod, sourceBank?: string) => {
+    if (sourceBank && sourceBank.trim().length > 0) return sourceBank;
+    return st.bankLabelsShort[method] ?? method;
   };
 
   // ── Unauthenticated Screen (Custom Auth — No Google Accounts) ───────────
@@ -538,25 +544,28 @@ export function AdminPage({
 
     return (
       <div className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-[#0B1218]">
-        <div className="mx-auto flex max-w-md items-center justify-between">
+        <div className="mx-auto flex max-w-md flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBackHome}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#007496] hover:underline dark:text-[#55cceb]"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Back to Front Page</span>
+            <span>{at.backToFront}</span>
           </button>
 
-          <button
-            type="button"
-            aria-label={`Switch to ${theme === 'dark' ? 'White' : 'Dark'} theme`}
-            onClick={() => onSetTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#00b4df] dark:border-slate-700 dark:bg-[#111A22] dark:text-slate-200"
-          >
-            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            <span>{theme === 'dark' ? 'White' : 'Dark'}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <LanguageToggle lang={lang} onSetLang={onSetLang} ariaLabel={t.common.languageLabel} />
+            <button
+              type="button"
+              aria-label={`Switch to ${theme === 'dark' ? 'White' : 'Dark'} theme`}
+              onClick={() => onSetTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#00b4df] dark:border-slate-700 dark:bg-[#111A22] dark:text-slate-200"
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              <span>{theme === 'dark' ? t.common.white : t.common.dark}</span>
+            </button>
+          </div>
         </div>
 
         <div className="mx-auto mt-10 max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-[#111A22]">
@@ -564,24 +573,22 @@ export function AdminPage({
             <ClubKhmerIcon size={40} />
             <div>
               <h1 className="font-display-tight text-2xl font-extrabold text-slate-900 dark:text-white">
-                Admin Control Site
+                {at.portalTitle}
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                CLUBKHMER · Custom Authentication
+                {at.portalSubtitle}
               </p>
             </div>
           </div>
 
           {authLoading ? (
             <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-              Checking admin portal status...
+              {at.checkingStatus}
             </div>
           ) : (
             <>
               <p className="mt-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {showSetup
-                  ? 'No admin account exists yet. Create the primary owner account below to secure and unlock the control site.'
-                  : 'Sign in with your server administrator username and password. Google accounts are not used.'}
+                {showSetup ? at.setupIntro : at.loginIntro}
               </p>
 
               {authError && (
@@ -594,7 +601,7 @@ export function AdminPage({
                 <form onSubmit={handleFirstRunSetup} className="mt-6 space-y-4">
                   <div>
                     <label htmlFor="setup-user" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Owner username
+                      {at.ownerUsername}
                     </label>
                     <input
                       id="setup-user"
@@ -609,7 +616,7 @@ export function AdminPage({
                   </div>
                   <div>
                     <label htmlFor="setup-display" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Display name
+                      {at.displayName}
                     </label>
                     <input
                       id="setup-display"
@@ -623,7 +630,7 @@ export function AdminPage({
                   </div>
                   <div>
                     <label htmlFor="setup-pass" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Password (8+ characters)
+                      {at.passwordMin}
                     </label>
                     <input
                       id="setup-pass"
@@ -638,7 +645,7 @@ export function AdminPage({
                   </div>
                   <div>
                     <label htmlFor="setup-confirm" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Confirm password
+                      {at.confirmPassword}
                     </label>
                     <input
                       id="setup-confirm"
@@ -656,14 +663,14 @@ export function AdminPage({
                     disabled={authBusy}
                     className="flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#007496] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#045e7a] disabled:opacity-50 dark:bg-[#00b4df] dark:text-slate-950 dark:hover:bg-[#1abce3]"
                   >
-                    {authBusy ? 'Creating account...' : 'Create Owner Account'}
+                    {authBusy ? at.creatingAccount : at.createOwnerBtn}
                   </button>
                 </form>
               ) : (
                 <form onSubmit={handleLogin} className="mt-6 space-y-4">
                   <div>
                     <label htmlFor="login-user" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Username
+                      {at.username}
                     </label>
                     <input
                       id="login-user"
@@ -671,14 +678,14 @@ export function AdminPage({
                       required
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="Enter admin username"
+                      placeholder={at.usernamePlaceholder}
                       autoComplete="username"
                       className="mt-1.5 min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                     />
                   </div>
                   <div>
                     <label htmlFor="login-pass" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Password
+                      {at.password}
                     </label>
                     <input
                       id="login-pass"
@@ -686,7 +693,7 @@ export function AdminPage({
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter password"
+                      placeholder={at.passwordPlaceholder}
                       autoComplete="current-password"
                       className="mt-1.5 min-h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                     />
@@ -696,7 +703,7 @@ export function AdminPage({
                     disabled={authBusy}
                     className="flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#007496] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#045e7a] disabled:opacity-50 dark:bg-[#00b4df] dark:text-slate-950 dark:hover:bg-[#1abce3]"
                   >
-                    {authBusy ? 'Signing in...' : 'Sign In'}
+                    {authBusy ? at.signingIn : at.signInBtn}
                   </button>
                 </form>
               )}
@@ -715,20 +722,20 @@ export function AdminPage({
   const liveOnline = server?.onlinePlayers ?? 0;
 
   const navItems: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'modes', label: 'Game Modes', icon: Gamepad2 },
-    { id: 'news', label: 'News Posts', icon: Newspaper },
-    { id: 'accounts', label: 'Admin Accounts', icon: Users },
-    { id: 'store', label: 'Store & Orders', icon: ShoppingBag },
-    { id: 'servers', label: 'Server Status', icon: Server },
+    { id: 'overview', label: at.tabs.overview, icon: LayoutDashboard },
+    { id: 'modes', label: at.tabs.modes, icon: Gamepad2 },
+    { id: 'news', label: at.tabs.news, icon: Newspaper },
+    { id: 'accounts', label: at.tabs.accounts, icon: Users },
+    { id: 'store', label: at.tabs.store, icon: ShoppingBag },
+    { id: 'servers', label: at.tabs.servers, icon: Server },
   ];
 
   const sourceLabel =
     server?.realtimeSource === 'live_ip'
-      ? 'Live from IP'
+      ? at.sourceLive
       : server?.realtimeSource === 'maintenance'
-        ? 'Maintenance'
-        : 'Server Offline / Unreachable';
+        ? at.sourceMaintenance
+        : at.sourceOffline;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#0B1218]">
@@ -739,7 +746,7 @@ export function AdminPage({
             <div className="flex items-center gap-2.5">
               <ClubKhmerIcon size={28} />
               <span className="font-display-tight text-xl font-extrabold text-slate-900 dark:text-white">
-                Admin Control
+                {at.sidebarTitle}
               </span>
             </div>
           </div>
@@ -780,7 +787,7 @@ export function AdminPage({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Front Page</span>
+                <span>{at.frontPageBtn}</span>
               </button>
               <button
                 type="button"
@@ -788,7 +795,7 @@ export function AdminPage({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-slate-700 dark:text-red-400 dark:hover:bg-red-950/30"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span>Sign Out</span>
+                <span>{at.signOutBtn}</span>
               </button>
             </div>
           </div>
@@ -796,22 +803,25 @@ export function AdminPage({
 
         {/* Main Workspace */}
         <div className="flex-1 min-w-0">
-          <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-8 dark:border-slate-800 dark:bg-[#0E161D]">
-            <div className="text-sm font-medium text-slate-600 dark:text-slate-400">
+          <header className="flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-8 dark:border-slate-800 dark:bg-[#0E161D]">
+            <div className="truncate text-sm font-medium text-slate-600 dark:text-slate-400">
               CLUBKHMER <span aria-hidden="true">/</span>{' '}
               <span className="font-semibold text-slate-900 dark:text-white">
                 {navItems.find((i) => i.id === tab)?.label}
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onSetTheme(theme === 'dark' ? 'light' : 'dark')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#00b4df] dark:border-slate-700 dark:bg-[#111A22] dark:text-slate-200"
-            >
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              <span>{theme === 'dark' ? 'White' : 'Dark'}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <LanguageToggle lang={lang} onSetLang={onSetLang} ariaLabel={t.common.languageLabel} />
+              <button
+                type="button"
+                onClick={() => onSetTheme(theme === 'dark' ? 'light' : 'dark')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#00b4df] dark:border-slate-700 dark:bg-[#111A22] dark:text-slate-200"
+              >
+                {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                <span>{theme === 'dark' ? t.common.white : t.common.dark}</span>
+              </button>
+            </div>
           </header>
 
           <main className="mx-auto max-w-6xl p-4 sm:p-8">
@@ -834,7 +844,7 @@ export function AdminPage({
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A22]">
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Players Online ({sourceLabel})
+                      {at.kpiOnline(sourceLabel)}
                     </div>
                     <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-[#007496] dark:text-[#1abce3]">
                       {liveOnline}
@@ -842,7 +852,7 @@ export function AdminPage({
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A22]">
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Custom Game Modes
+                      {at.kpiModes}
                     </div>
                     <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                       {modesList.length}
@@ -850,7 +860,7 @@ export function AdminPage({
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A22]">
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      News Posts
+                      {at.kpiNews}
                     </div>
                     <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                       {newsList.length}
@@ -858,7 +868,7 @@ export function AdminPage({
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A22]">
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Pending Orders
+                      {at.kpiPendingOrders}
                     </div>
                     <div className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                       {pendingOrders}
@@ -869,18 +879,18 @@ export function AdminPage({
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#111A22]">
                     <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                      Store Catalog File Status
+                      {at.storeCatalogStatus}
                     </h2>
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                      File:{' '}
+                      {at.fileLabel}{' '}
                       <span className="font-mono text-xs text-[#007496] dark:text-[#55cceb]">
                         {storeFile?.filePath ?? 'data/store-items.json'}
                       </span>
                     </p>
                     <p className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
                       {storeFile?.comingSoon
-                        ? 'Status: Empty / Incomplete — Public store shows "Coming soon"'
-                        : `Status: Active — ${storeFile?.itemCount ?? 0} complete store items live`}
+                        ? at.storeStatusEmpty
+                        : at.storeStatusActive(storeFile?.itemCount ?? 0)}
                     </p>
                     <button
                       type="button"
@@ -888,13 +898,13 @@ export function AdminPage({
                       className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#007496] px-4 py-2 text-xs font-semibold text-white hover:bg-[#045e7a] dark:bg-[#00b4df] dark:text-slate-950"
                     >
                       <FileJson className="h-3.5 w-3.5" />
-                      <span>Manage Store & Orders</span>
+                      <span>{at.manageStoreBtn}</span>
                     </button>
                   </section>
 
                   <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#111A22]">
                     <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                      Quick Actions
+                      {at.quickActions}
                     </h2>
                     <div className="mt-4 flex flex-wrap gap-3">
                       <button
@@ -906,7 +916,7 @@ export function AdminPage({
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[#007496] px-4 py-2 text-xs font-semibold text-white hover:bg-[#045e7a] dark:bg-[#00b4df] dark:text-slate-950"
                       >
                         <Gamepad2 className="h-3.5 w-3.5" />
-                        <span>Add Game Mode</span>
+                        <span>{at.addModeBtn}</span>
                       </button>
                       <button
                         type="button"
@@ -917,7 +927,7 @@ export function AdminPage({
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        <span>Post News</span>
+                        <span>{at.postNewsBtn}</span>
                       </button>
                       <button
                         type="button"
@@ -925,7 +935,7 @@ export function AdminPage({
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         <Shield className="h-3.5 w-3.5" />
-                        <span>Server IP & Status</span>
+                        <span>{at.serverIpBtn}</span>
                       </button>
                     </div>
                   </section>
@@ -944,10 +954,10 @@ export function AdminPage({
                     <div className="flex items-center justify-between">
                       <div>
                         <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                          {editingModeId ? 'Edit Game Mode' : 'Add Custom Game Mode'}
+                          {editingModeId ? at.modes.editTitle : at.modes.addTitle}
                         </h2>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          Custom modes added here immediately appear on the CLUBKHMER front page.
+                          {at.modes.subtitle}
                         </p>
                       </div>
                       {editingModeId && (
@@ -956,7 +966,7 @@ export function AdminPage({
                           onClick={resetModeForm}
                           className="text-xs font-medium text-slate-500 hover:underline dark:text-slate-400"
                         >
-                          Cancel edit
+                          {at.modes.cancelEdit}
                         </button>
                       )}
                     </div>
@@ -964,7 +974,7 @@ export function AdminPage({
                     <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                       <div>
                         <label htmlFor="mode-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Mode name
+                          {at.modes.nameLabel}
                         </label>
                         <input
                           id="mode-name"
@@ -972,14 +982,14 @@ export function AdminPage({
                           required
                           value={modeName}
                           onChange={(e) => setModeName(e.target.value)}
-                          placeholder="e.g. Survival SMP"
+                          placeholder={at.modes.namePlaceholder}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                         />
                       </div>
 
                       <div>
                         <label htmlFor="mode-cat" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Category
+                          {at.modes.catLabel}
                         </label>
                         <input
                           id="mode-cat"
@@ -987,14 +997,14 @@ export function AdminPage({
                           required
                           value={modeCategory}
                           onChange={(e) => setModeCategory(e.target.value)}
-                          placeholder="e.g. Survival / PvP / Minigames"
+                          placeholder={at.modes.catPlaceholder}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                         />
                       </div>
 
                       <div>
                         <label htmlFor="mode-ver" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Version
+                          {at.modes.verLabel}
                         </label>
                         <input
                           id="mode-ver"
@@ -1002,14 +1012,14 @@ export function AdminPage({
                           required
                           value={modeVersion}
                           onChange={(e) => setModeVersion(e.target.value)}
-                          placeholder="e.g. 1.21.4"
+                          placeholder="1.21.4"
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                         />
                       </div>
 
                       <div>
                         <label htmlFor="mode-max" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Max players
+                          {at.modes.maxLabel}
                         </label>
                         <input
                           id="mode-max"
@@ -1026,7 +1036,7 @@ export function AdminPage({
 
                     <div className="mt-4">
                       <label htmlFor="mode-desc" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Short description
+                        {at.modes.descLabel}
                       </label>
                       <textarea
                         id="mode-desc"
@@ -1036,7 +1046,7 @@ export function AdminPage({
                         maxLength={280}
                         value={modeDescription}
                         onChange={(e) => setModeDescription(e.target.value)}
-                        placeholder="Describe gameplay, economy, claims, or custom features..."
+                        placeholder={at.modes.descPlaceholder}
                         className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                       />
                     </div>
@@ -1047,7 +1057,7 @@ export function AdminPage({
                         className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#007496] px-5 text-sm font-semibold text-white hover:bg-[#045e7a] dark:bg-[#00b4df] dark:text-slate-950 dark:hover:bg-[#1abce3]"
                       >
                         <Plus className="h-4 w-4" />
-                        <span>{editingModeId ? 'Save Changes' : 'Add Game Mode'}</span>
+                        <span>{editingModeId ? at.modes.saveChanges : at.modes.addSubmit}</span>
                       </button>
                     </div>
                   </form>
@@ -1057,18 +1067,18 @@ export function AdminPage({
                   <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-[#0E161D] dark:text-slate-400">
-                        <th className="px-4 py-3">Game Mode</th>
-                        <th className="px-4 py-3">Category</th>
-                        <th className="px-4 py-3">Version</th>
-                        <th className="px-4 py-3 text-right">Max Slots</th>
-                        {canEditContent && <th className="px-4 py-3 text-right">Actions</th>}
+                        <th className="px-4 py-3">{at.modes.colMode}</th>
+                        <th className="px-4 py-3">{at.modes.colCategory}</th>
+                        <th className="px-4 py-3">{at.modes.colVersion}</th>
+                        <th className="px-4 py-3 text-right">{at.modes.colSlots}</th>
+                        {canEditContent && <th className="px-4 py-3 text-right">{at.modes.colActions}</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {modesList.length === 0 ? (
                         <tr>
                           <td colSpan={canEditContent ? 5 : 4} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                            No custom game modes configured yet. Add your first mode above.
+                            {at.modes.empty}
                           </td>
                         </tr>
                       ) : (
@@ -1132,7 +1142,7 @@ export function AdminPage({
                   >
                     <div className="flex items-center justify-between">
                       <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                        {editingNewsId ? 'Edit News Post' : 'Publish News Post'}
+                        {editingNewsId ? at.news.editTitle : at.news.addTitle}
                       </h2>
                       {editingNewsId && (
                         <button
@@ -1140,7 +1150,7 @@ export function AdminPage({
                           onClick={resetNewsForm}
                           className="text-xs font-medium text-slate-500 hover:underline dark:text-slate-400"
                         >
-                          Cancel edit
+                          {at.news.cancelEdit}
                         </button>
                       )}
                     </div>
@@ -1148,7 +1158,7 @@ export function AdminPage({
                     <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
                       <div className="sm:col-span-2">
                         <label htmlFor="news-title" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Headline
+                          {at.news.titleLabel}
                         </label>
                         <input
                           id="news-title"
@@ -1156,14 +1166,14 @@ export function AdminPage({
                           required
                           value={newsTitle}
                           onChange={(e) => setNewsTitle(e.target.value)}
-                          placeholder="e.g. Season Launch Announcement"
+                          placeholder={at.news.titlePlaceholder}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                         />
                       </div>
 
                       <div>
                         <label htmlFor="news-cat" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Category
+                          {at.news.catLabel}
                         </label>
                         <input
                           id="news-cat"
@@ -1171,7 +1181,7 @@ export function AdminPage({
                           required
                           value={newsCategory}
                           onChange={(e) => setNewsCategory(e.target.value)}
-                          placeholder="Update / Tournament / Event"
+                          placeholder={at.news.catPlaceholder}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                         />
                       </div>
@@ -1179,7 +1189,7 @@ export function AdminPage({
 
                     <div className="mt-4">
                       <label htmlFor="news-summary" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Short summary
+                        {at.news.summaryLabel}
                       </label>
                       <input
                         id="news-summary"
@@ -1187,14 +1197,14 @@ export function AdminPage({
                         required
                         value={newsSummary}
                         onChange={(e) => setNewsSummary(e.target.value)}
-                        placeholder="One concise sentence shown on the front page card"
+                        placeholder={at.news.summaryPlaceholder}
                         className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                       />
                     </div>
 
                     <div className="mt-4">
                       <label htmlFor="news-body" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Full article content
+                        {at.news.bodyLabel}
                       </label>
                       <textarea
                         id="news-body"
@@ -1202,7 +1212,7 @@ export function AdminPage({
                         required
                         value={newsContent}
                         onChange={(e) => setNewsContent(e.target.value)}
-                        placeholder="Write the full announcement details here..."
+                        placeholder={at.news.bodyPlaceholder}
                         className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                       />
                     </div>
@@ -1216,7 +1226,7 @@ export function AdminPage({
                             onChange={(e) => setNewsPinned(e.target.checked)}
                             className="h-4 w-4 accent-[#007496]"
                           />
-                          <span>Pin to top</span>
+                          <span>{at.news.pinLabel}</span>
                         </label>
                         <label className="inline-flex items-center gap-2">
                           <input
@@ -1225,7 +1235,7 @@ export function AdminPage({
                             onChange={(e) => setNewsPublished(e.target.checked)}
                             className="h-4 w-4 accent-[#007496]"
                           />
-                          <span>Published publicly</span>
+                          <span>{at.news.pubLabel}</span>
                         </label>
                       </div>
 
@@ -1234,7 +1244,7 @@ export function AdminPage({
                         className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#007496] px-5 text-sm font-semibold text-white hover:bg-[#045e7a] dark:bg-[#00b4df] dark:text-slate-950 dark:hover:bg-[#1abce3]"
                       >
                         <Plus className="h-4 w-4" />
-                        <span>{editingNewsId ? 'Save Changes' : 'Publish News'}</span>
+                        <span>{editingNewsId ? at.news.saveChanges : at.news.publishBtn}</span>
                       </button>
                     </div>
                   </form>
@@ -1244,18 +1254,18 @@ export function AdminPage({
                   <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-[#0E161D] dark:text-slate-400">
-                        <th className="px-4 py-3">Title</th>
-                        <th className="px-4 py-3">Category</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3">Date</th>
-                        {canEditContent && <th className="px-4 py-3 text-right">Actions</th>}
+                        <th className="px-4 py-3">{at.news.colTitle}</th>
+                        <th className="px-4 py-3">{at.news.colCategory}</th>
+                        <th className="px-4 py-3">{at.news.colStatus}</th>
+                        <th className="px-4 py-3">{at.news.colDate}</th>
+                        {canEditContent && <th className="px-4 py-3 text-right">{at.news.colActions}</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {newsList.length === 0 ? (
                         <tr>
                           <td colSpan={canEditContent ? 5 : 4} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                            No news posts published yet.
+                            {at.news.empty}
                           </td>
                         </tr>
                       ) : (
@@ -1265,7 +1275,7 @@ export function AdminPage({
                               {article.title}
                               {article.pinned && (
                                 <span className="ml-2 text-xs font-semibold text-[#007496] dark:text-[#1abce3]">
-                                  Pinned
+                                  {at.news.pinned}
                                 </span>
                               )}
                             </td>
@@ -1273,7 +1283,7 @@ export function AdminPage({
                               {article.category}
                             </td>
                             <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                              {article.published ? 'Published' : 'Draft'}
+                              {article.published ? at.news.published : at.news.draft}
                             </td>
                             <td className="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">
                               {formatArticleDate(article.publishedAt)}
@@ -1318,12 +1328,12 @@ export function AdminPage({
                     className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#111A22]"
                   >
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                      Add Admin Account
+                      {at.accounts.addTitle}
                     </h2>
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                       <div>
                         <label htmlFor="adm-user" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Username
+                          {at.accounts.username}
                         </label>
                         <input
                           id="adm-user"
@@ -1337,7 +1347,7 @@ export function AdminPage({
                       </div>
                       <div>
                         <label htmlFor="adm-display" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Display name
+                          {at.accounts.displayName}
                         </label>
                         <input
                           id="adm-display"
@@ -1351,7 +1361,7 @@ export function AdminPage({
                       </div>
                       <div>
                         <label htmlFor="adm-role" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Role
+                          {at.accounts.role}
                         </label>
                         <select
                           id="adm-role"
@@ -1359,14 +1369,14 @@ export function AdminPage({
                           onChange={(e) => setNewAdminRole(e.target.value as AdminRole)}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                         >
-                          <option value="owner">Owner (Full access)</option>
-                          <option value="editor">Editor (Modes, News & Orders)</option>
-                          <option value="moderator">Moderator (Status & Read)</option>
+                          <option value="owner">{at.accounts.roleOwner}</option>
+                          <option value="editor">{at.accounts.roleEditor}</option>
+                          <option value="moderator">{at.accounts.roleMod}</option>
                         </select>
                       </div>
                       <div>
                         <label htmlFor="adm-pass" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Temporary password
+                          {at.accounts.tempPassword}
                         </label>
                         <input
                           id="adm-pass"
@@ -1375,7 +1385,7 @@ export function AdminPage({
                           minLength={8}
                           value={newAdminPassword}
                           onChange={(e) => setNewAdminPassword(e.target.value)}
-                          placeholder="Min 8 characters"
+                          placeholder={at.accounts.tempPlaceholder}
                           className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#00b4df] focus:outline-none dark:border-slate-700 dark:bg-[#0B1218] dark:text-white"
                         />
                       </div>
@@ -1386,7 +1396,7 @@ export function AdminPage({
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#007496] px-5 text-sm font-semibold text-white hover:bg-[#045e7a] dark:bg-[#00b4df] dark:text-slate-950"
                       >
                         <Plus className="h-4 w-4" />
-                        <span>Create Admin</span>
+                        <span>{at.accounts.createBtn}</span>
                       </button>
                     </div>
                   </form>
@@ -1399,7 +1409,7 @@ export function AdminPage({
                   >
                     <div className="flex-1">
                       <label htmlFor="reset-pwd" className="block text-xs font-semibold text-slate-800 dark:text-white">
-                        New password (8+ characters)
+                        {at.accounts.newPassword}
                       </label>
                       <input
                         id="reset-pwd"
@@ -1416,7 +1426,7 @@ export function AdminPage({
                         type="submit"
                         className="min-h-[40px] rounded-lg bg-[#007496] px-4 text-xs font-semibold text-white dark:bg-[#00b4df] dark:text-slate-950"
                       >
-                        Update Password
+                        {at.accounts.updatePasswordBtn}
                       </button>
                       <button
                         type="button"
@@ -1426,7 +1436,7 @@ export function AdminPage({
                         }}
                         className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-[#111A22] dark:text-slate-200"
                       >
-                        Cancel
+                        {t.common.cancel}
                       </button>
                     </div>
                   </form>
@@ -1436,11 +1446,11 @@ export function AdminPage({
                   <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-[#0E161D] dark:text-slate-400">
-                        <th className="px-4 py-3">Account</th>
-                        <th className="px-4 py-3">Role</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3">Last Sign-In</th>
-                        {isOwner && <th className="px-4 py-3 text-right">Actions</th>}
+                        <th className="px-4 py-3">{at.accounts.colAccount}</th>
+                        <th className="px-4 py-3">{at.accounts.colRole}</th>
+                        <th className="px-4 py-3">{at.accounts.colStatus}</th>
+                        <th className="px-4 py-3">{at.accounts.colLastLogin}</th>
+                        {isOwner && <th className="px-4 py-3 text-right">{at.accounts.colActions}</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -1458,10 +1468,10 @@ export function AdminPage({
                             {admin.role}
                           </td>
                           <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
-                            {admin.active ? 'Active' : 'Disabled'}
+                            {admin.active ? at.accounts.active : at.accounts.disabled}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">
-                            {admin.lastLoginAt ? formatArticleDate(admin.lastLoginAt) : 'Never'}
+                            {admin.lastLoginAt ? formatArticleDate(admin.lastLoginAt) : at.accounts.never}
                           </td>
                           {isOwner && (
                             <td className="px-4 py-3 text-right">
@@ -1474,7 +1484,7 @@ export function AdminPage({
                                   }}
                                   className="rounded px-2 py-1 text-[#007496] hover:bg-slate-100 dark:text-[#55cceb] dark:hover:bg-slate-800"
                                 >
-                                  Reset password
+                                  {at.accounts.resetPassword}
                                 </button>
                                 {admin.id !== currentAdmin.id && (
                                   <>
@@ -1483,7 +1493,7 @@ export function AdminPage({
                                       onClick={() => handleToggleAdminActive(admin)}
                                       className="rounded px-2 py-1 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                                     >
-                                      {admin.active ? 'Disable' : 'Enable'}
+                                      {admin.active ? at.accounts.disable : at.accounts.enable}
                                     </button>
                                     <button
                                       type="button"
@@ -1513,16 +1523,16 @@ export function AdminPage({
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                        Store Catalog File ({storeFile?.filePath ?? 'data/store-items.json'})
+                        {at.store.catalogTitle(storeFile?.filePath ?? 'data/store-items.json')}
                       </h2>
                       <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                        When this file is empty (<span className="font-mono">[]</span>) or contains incomplete item fields, the public store automatically displays <strong>"Coming soon"</strong>.
+                        {at.store.catalogDesc}
                       </p>
                     </div>
                     <span className="font-mono text-xs font-semibold text-[#007496] dark:text-[#1abce3]">
                       {storeFile?.comingSoon
-                        ? 'Showing "Coming soon"'
-                        : `${storeFile?.itemCount ?? 0} live items`}
+                        ? at.store.showingComingSoon
+                        : at.store.liveItems(storeFile?.itemCount ?? 0)}
                     </span>
                   </div>
 
@@ -1548,7 +1558,7 @@ export function AdminPage({
                             }}
                             className="min-h-[38px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                           >
-                            Empty File (Coming soon)
+                            {at.store.emptyFileBtn}
                           </button>
                           {storeFile?.example && (
                             <button
@@ -1556,7 +1566,7 @@ export function AdminPage({
                               onClick={() => setStoreDraftRaw(storeFile.example)}
                               className="min-h-[38px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
-                              Load Example Template
+                              {at.store.loadExampleBtn}
                             </button>
                           )}
                         </div>
@@ -1565,7 +1575,7 @@ export function AdminPage({
                           onClick={() => handleSaveStoreFile(storeDraftRaw)}
                           className="min-h-[38px] rounded-lg bg-[#007496] px-5 text-xs font-semibold text-white hover:bg-[#045e7a] dark:bg-[#00b4df] dark:text-slate-950"
                         >
-                          Save Store File
+                          {at.store.saveFileBtn}
                         </button>
                       </div>
                     </>
@@ -1575,25 +1585,25 @@ export function AdminPage({
                 <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111A22]">
                   <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
                     <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                      Custom Payment Orders ({ordersList.length})
+                      {at.store.ordersTitle(ordersList.length)}
                     </h2>
                   </div>
                   <table className="w-full min-w-[780px] border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-[#0E161D] dark:text-slate-400">
-                        <th className="px-4 py-3">Order ID</th>
-                        <th className="px-4 py-3">Player & Account</th>
-                        <th className="px-4 py-3">Payment</th>
-                        <th className="px-4 py-3 text-right">Total</th>
-                        <th className="px-4 py-3">Status</th>
-                        {canEditContent && <th className="px-4 py-3 text-right">Action</th>}
+                        <th className="px-4 py-3">{at.store.colOrderId}</th>
+                        <th className="px-4 py-3">{at.store.colPlayer}</th>
+                        <th className="px-4 py-3">{at.store.colPayment}</th>
+                        <th className="px-4 py-3 text-right">{at.store.colTotal}</th>
+                        <th className="px-4 py-3">{at.store.colStatus}</th>
+                        {canEditContent && <th className="px-4 py-3 text-right">{at.store.colAction}</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       {ordersList.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                            No store orders submitted yet.
+                            {at.store.emptyOrders}
                           </td>
                         </tr>
                       ) : (
@@ -1613,11 +1623,13 @@ export function AdminPage({
                                 )}
                               </div>
                               <div className="text-xs text-slate-500 dark:text-slate-400">
-                                {ACCOUNT_TYPE_LABELS[order.accountType] ?? order.accountType} · {order.contactEmail}
+                                {at.store.accountLabels[order.accountType] ?? order.accountType} · {order.contactEmail}
                               </div>
                             </td>
                             <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
-                              <div>{order.paymentMethod.replace('_', ' ').toUpperCase()}</div>
+                              <div className="font-semibold text-slate-900 dark:text-white">
+                                {getOrderBankLabel(order.paymentMethod, order.sourceBank)}
+                              </div>
                               <div className="font-mono text-slate-500 dark:text-slate-400">
                                 Ref: {order.paymentReference}
                               </div>
@@ -1626,7 +1638,7 @@ export function AdminPage({
                               {formatUsd(order.totalUsd)}
                             </td>
                             <td className="px-4 py-3 text-xs font-medium text-slate-700 dark:text-slate-300">
-                              {order.status.replace('_', ' ')}
+                              {at.store.statusLabels[order.status] ?? order.status}
                             </td>
                             {canEditContent && (
                               <td className="px-4 py-3 text-right">
@@ -1637,7 +1649,7 @@ export function AdminPage({
                                       onClick={() => handleOrderStatus(order.id, 'completed')}
                                       className="rounded px-2 py-1 text-[#007496] hover:bg-slate-100 dark:text-[#1abce3] dark:hover:bg-slate-800"
                                     >
-                                      Complete
+                                      {at.store.complete}
                                     </button>
                                   )}
                                   {order.status !== 'refunded' && (
@@ -1646,7 +1658,7 @@ export function AdminPage({
                                       onClick={() => handleOrderStatus(order.id, 'refunded')}
                                       className="rounded px-2 py-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
                                     >
-                                      Refund
+                                      {at.store.refund}
                                     </button>
                                   )}
                                 </div>
@@ -1671,13 +1683,13 @@ export function AdminPage({
                         {server.name}
                       </h2>
                       <div className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">
-                        {server.address} · Bedrock port {server.bedrockPort} · {sourceLabel}
+                        {server.address} · {at.servers.bedrockPortFmt(server.bedrockPort)} · {sourceLabel}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-3">
                       <span className="font-mono text-sm font-semibold tabular-nums text-[#007496] dark:text-[#1abce3]">
-                        {server.onlinePlayers ?? 0} / {server.maxPlayers} online
+                        {at.servers.onlineFmt(server.onlinePlayers ?? 0, server.maxPlayers)}
                       </span>
                       {canManageServer && (
                         <button
@@ -1685,7 +1697,7 @@ export function AdminPage({
                           onClick={handleToggleServerStatus}
                           className="min-h-[38px] rounded-lg border border-slate-300 px-3.5 text-xs font-semibold text-slate-800 hover:border-[#00b4df] dark:border-slate-700 dark:text-slate-200"
                         >
-                          {server.status === 'maintenance' ? 'Exit Maintenance' : 'Set Maintenance'}
+                          {server.status === 'maintenance' ? at.servers.exitMaint : at.servers.setMaint}
                         </button>
                       )}
                     </div>
@@ -1694,16 +1706,16 @@ export function AdminPage({
                   {canManageServer && (
                     <form onSubmit={handleSaveServerConfig} className="mt-6 border-t border-slate-200 pt-6 dark:border-slate-800">
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Real-Time IP & Server Settings
+                        {at.servers.settingsTitle}
                       </h3>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        Player counts are fetched live from this public Java server domain or IPv4 address.
+                        {at.servers.settingsDesc}
                       </p>
 
                       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <div>
                           <label htmlFor="srv-ip" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            Server IP / Domain
+                            {at.servers.ipLabel}
                           </label>
                           <input
                             id="srv-ip"
@@ -1718,7 +1730,7 @@ export function AdminPage({
 
                         <div>
                           <label htmlFor="srv-port" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            Bedrock Port
+                            {at.servers.portLabel}
                           </label>
                           <input
                             id="srv-port"
@@ -1734,7 +1746,7 @@ export function AdminPage({
 
                         <div>
                           <label htmlFor="srv-ver" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            Minecraft Version
+                            {at.servers.verLabel}
                           </label>
                           <input
                             id="srv-ver"
@@ -1750,7 +1762,7 @@ export function AdminPage({
 
                       <div className="mt-4">
                         <label htmlFor="srv-tagline" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Hero Tagline
+                          {at.servers.taglineLabel}
                         </label>
                         <input
                           id="srv-tagline"
@@ -1770,7 +1782,7 @@ export function AdminPage({
                           disabled={serverBusy}
                           className="min-h-[40px] rounded-lg bg-[#007496] px-5 text-sm font-semibold text-white hover:bg-[#045e7a] disabled:opacity-50 dark:bg-[#00b4df] dark:text-slate-950"
                         >
-                          {serverBusy ? 'Saving...' : 'Save Server Settings'}
+                          {serverBusy ? at.servers.saving : at.servers.saveBtn}
                         </button>
                       </div>
                     </form>

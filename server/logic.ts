@@ -15,7 +15,15 @@ export const KHR_PER_USD = 4100;
 const VALID_SCOPES: ServerScope[] = ['CLUBKHMER', 'ALL'];
 const VALID_KEYS: ServerKey[] = ['CLUBKHMER'];
 const VALID_ROLES: AdminRole[] = ['owner', 'editor', 'moderator'];
-const VALID_PAYMENTS: PaymentMethod[] = ['aba_khqr', 'wing', 'bank_transfer'];
+const VALID_PAYMENTS: PaymentMethod[] = [
+  'aba',
+  'acleda',
+  'wing',
+  'bakong_khqr',
+  'other_bank',
+  'aba_khqr',
+  'bank_transfer',
+];
 const VALID_ACCOUNTS: AccountType[] = ['cracked', 'premium', 'bedrock'];
 
 export interface StoreValidationResult {
@@ -242,6 +250,7 @@ export function validateOrderInput(input: unknown): {
     targetServer: ServerKey;
     contactEmail: string;
     paymentMethod: PaymentMethod;
+    sourceBank?: string;
     paymentReference: string;
     items: Array<{ itemId: string; quantity: number }>;
     notes?: string;
@@ -256,6 +265,7 @@ export function validateOrderInput(input: unknown): {
   const playerVerified = Boolean(obj.playerVerified);
   const contactEmail = typeof obj.contactEmail === 'string' ? obj.contactEmail.trim() : '';
   const paymentMethod = typeof obj.paymentMethod === 'string' ? obj.paymentMethod.trim() : '';
+  const rawSourceBank = typeof obj.sourceBank === 'string' ? obj.sourceBank.trim() : '';
   const paymentReference = typeof obj.paymentReference === 'string' ? obj.paymentReference.trim() : '';
   const notes = typeof obj.notes === 'string' ? obj.notes.trim().slice(0, 300) : undefined;
 
@@ -273,7 +283,10 @@ export function validateOrderInput(input: unknown): {
     return { ok: false, error: 'Enter a valid email address for your receipt.' };
   }
   if (!VALID_PAYMENTS.includes(paymentMethod as PaymentMethod)) {
-    return { ok: false, error: 'Select a valid payment method.' };
+    return { ok: false, error: 'Select a valid bank or payment method.' };
+  }
+  if (paymentMethod === 'other_bank' && (rawSourceBank.length < 2 || rawSourceBank.length > 60)) {
+    return { ok: false, error: 'Please enter the bank name you are transferring from (2–60 characters).' };
   }
   if (paymentReference.length < 4 || paymentReference.length > 64) {
     return { ok: false, error: 'Enter your payment reference or transaction ID (4–64 characters).' };
@@ -281,6 +294,19 @@ export function validateOrderInput(input: unknown): {
   if (!Array.isArray(obj.items) || obj.items.length === 0) {
     return { ok: false, error: 'Cart must contain at least one item.' };
   }
+
+  const defaultBankNames: Record<string, string> = {
+    aba: 'ABA Bank',
+    acleda: 'ACLEDA Bank',
+    wing: 'Wing Bank',
+    bakong_khqr: 'Bakong / KHQR',
+    aba_khqr: 'ABA Bank',
+    bank_transfer: 'Bank Transfer',
+  };
+  const sourceBank =
+    paymentMethod === 'other_bank'
+      ? rawSourceBank.slice(0, 60)
+      : (rawSourceBank || defaultBankNames[paymentMethod] || paymentMethod).slice(0, 60);
 
   return {
     ok: true,
@@ -291,6 +317,7 @@ export function validateOrderInput(input: unknown): {
       targetServer: VALID_KEYS[0],
       contactEmail,
       paymentMethod: paymentMethod as PaymentMethod,
+      sourceBank,
       paymentReference,
       items: obj.items as Array<{ itemId: string; quantity: number }>,
       notes,

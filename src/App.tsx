@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from './utils/api';
 import { useTheme } from './hooks/useTheme';
+import { useLanguage } from './hooks/useLanguage';
 import { useRouter } from './hooks/useRouter';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -20,6 +21,7 @@ import type {
 
 export default function App() {
   const { theme, setTheme } = useTheme();
+  const { lang, setLang } = useLanguage();
   const { route, navigate } = useRouter();
 
   const [servers, setServers] = useState<ServerRecord[]>([]);
@@ -112,7 +114,9 @@ export default function App() {
         currentAdmin={currentAdmin}
         server={primaryServer}
         theme={theme}
+        lang={lang}
         onSetTheme={setTheme}
+        onSetLang={setLang}
         onAuthSuccess={handleAuthSuccess}
         onLogout={handleLogout}
         onBackHome={() => navigate('home')}
@@ -127,13 +131,16 @@ export default function App() {
         route={route}
         cartCount={cartCount}
         theme={theme}
+        lang={lang}
         onSetTheme={setTheme}
+        onSetLang={setLang}
         onNavigate={navigate}
         onOpenConnect={() => setConnectOpen(true)}
       />
 
       {route === 'store' ? (
         <StorePage
+          lang={lang}
           store={store}
           loading={loadingStore}
           error={storeError}
@@ -144,6 +151,7 @@ export default function App() {
         />
       ) : (
         <HomePage
+          lang={lang}
           server={primaryServer}
           articles={articles}
           loading={loadingServers}
@@ -153,15 +161,17 @@ export default function App() {
         />
       )}
 
-      <Footer serverAddress={primaryServer?.address} onNavigate={navigate} />
+      <Footer lang={lang} serverAddress={primaryServer?.address} onNavigate={navigate} />
 
       <ConnectModal
+        lang={lang}
         open={connectOpen}
         server={primaryServer}
         onClose={() => setConnectOpen(false)}
       />
 
       <NewsModal
+        lang={lang}
         article={selectedArticle}
         onClose={() => setSelectedArticle(null)}
       />

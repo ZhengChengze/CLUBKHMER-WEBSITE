@@ -64,9 +64,9 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 function getPaymentConfig(): PaymentConfig {
   return {
-    abaReceiver: process.env.PAYMENT_RECEIVER_ABA?.trim() || 'CLUBKHMER Network',
-    wingReceiver: process.env.PAYMENT_RECEIVER_WING?.trim() || '012 000 000',
-    bankReceiver: process.env.PAYMENT_RECEIVER_BANK?.trim() || 'ACLEDA / ABA USD Account',
+    abaReceiver: process.env.PAYMENT_RECEIVER_ABA?.trim() || 'SAN SIVANN',
+    wingReceiver: process.env.PAYMENT_RECEIVER_WING?.trim() || 'SAN SIVANN (KHQR)',
+    bankReceiver: process.env.PAYMENT_RECEIVER_BANK?.trim() || 'SAN SIVANN (ABA / ACLEDA / Wing / KHQR)',
     khrRate: KHR_PER_USD,
   };
 }
@@ -334,6 +334,7 @@ async function startServer(): Promise<void> {
       targetServer: parsed.data.targetServer,
       contactEmail: parsed.data.contactEmail,
       paymentMethod: parsed.data.paymentMethod,
+      sourceBank: parsed.data.sourceBank,
       paymentReference: parsed.data.paymentReference,
       items: totals.items,
       totalUsd: totals.totalUsd,

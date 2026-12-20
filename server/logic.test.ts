@@ -72,6 +72,65 @@ test('validateOrderInput requires verified account and valid accountType', () =>
     items: [{ itemId: 'ck-rank', quantity: 1 }],
   });
   assert.equal(valid.ok, true);
+
+  const acleda = validateOrderInput({
+    playerName: 'SovannKH',
+    accountType: 'cracked',
+    playerVerified: true,
+    targetServer: 'CLUBKHMER',
+    contactEmail: 's@example.com',
+    paymentMethod: 'acleda',
+    paymentReference: 'ACL-998877',
+    items: [{ itemId: 'ck-rank', quantity: 1 }],
+  });
+  assert.equal(acleda.ok, true);
+  if (acleda.ok) {
+    assert.equal(acleda.data.sourceBank, 'ACLEDA Bank');
+  }
+
+  const wing = validateOrderInput({
+    playerName: 'SovannKH',
+    accountType: 'cracked',
+    playerVerified: true,
+    targetServer: 'CLUBKHMER',
+    contactEmail: 's@example.com',
+    paymentMethod: 'wing',
+    paymentReference: 'WNG-445566',
+    items: [{ itemId: 'ck-rank', quantity: 1 }],
+  });
+  assert.equal(wing.ok, true);
+  if (wing.ok) {
+    assert.equal(wing.data.sourceBank, 'Wing Bank');
+  }
+
+  const otherMissingBank = validateOrderInput({
+    playerName: 'SovannKH',
+    accountType: 'cracked',
+    playerVerified: true,
+    targetServer: 'CLUBKHMER',
+    contactEmail: 's@example.com',
+    paymentMethod: 'other_bank',
+    sourceBank: ' ',
+    paymentReference: 'OTH-112233',
+    items: [{ itemId: 'ck-rank', quantity: 1 }],
+  });
+  assert.equal(otherMissingBank.ok, false);
+
+  const otherValid = validateOrderInput({
+    playerName: 'SovannKH',
+    accountType: 'cracked',
+    playerVerified: true,
+    targetServer: 'CLUBKHMER',
+    contactEmail: 's@example.com',
+    paymentMethod: 'other_bank',
+    sourceBank: 'Canadia Bank',
+    paymentReference: 'OTH-112233',
+    items: [{ itemId: 'ck-rank', quantity: 1 }],
+  });
+  assert.equal(otherValid.ok, true);
+  if (otherValid.ok) {
+    assert.equal(otherValid.data.sourceBank, 'Canadia Bank');
+  }
 });
 
 test('validateGameModeInput validates custom admin game modes', () => {

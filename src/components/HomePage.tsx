@@ -8,11 +8,14 @@ import {
   ShoppingBag,
   Users,
 } from 'lucide-react';
+import type { LanguageCode } from '../hooks/useLanguage';
+import { getTranslations } from '../i18n/translations';
 import type { NewsArticle, ServerRecord } from '../types';
 import { formatArticleDate } from '../utils/storeLogic';
 import { ClubKhmerIcon } from './BrandMark';
 
 interface HomePageProps {
+  lang: LanguageCode;
   server: ServerRecord | undefined;
   articles: NewsArticle[];
   loading: boolean;
@@ -21,7 +24,10 @@ interface HomePageProps {
   onNavigateStore: () => void;
 }
 
+type RuleId = 'ck-r1' | 'ck-r2' | 'ck-r3' | 'ck-r4' | 'ck-r5' | 'ck-r6';
+
 export function HomePage({
+  lang,
   server,
   articles,
   loading,
@@ -30,6 +36,8 @@ export function HomePage({
   onNavigateStore,
 }: HomePageProps) {
   const [copied, setCopied] = useState(false);
+  const t = getTranslations(lang);
+  const ht = t.home;
 
   const handleCopyIp = async () => {
     if (!server) return;
@@ -45,18 +53,28 @@ export function HomePage({
   const onlinePlayers = server?.onlinePlayers ?? 0;
   const maxPlayers = server?.maxPlayers ?? 0;
   const isOnline = server?.status === 'online';
-  const statusLabel =
-    loading
-      ? 'Checking...'
-      : server?.status === 'maintenance'
-        ? 'Maintenance'
-        : isOnline
-          ? 'Online'
-          : 'Offline';
+  const statusLabel = loading
+    ? t.common.checking
+    : server?.status === 'maintenance'
+      ? t.common.maintenance
+      : isOnline
+        ? t.common.online
+        : t.common.offline;
+
+  const getLocalizedRule = (ruleId: string, fallback: { category: string; title: string; detail: string; severity: string }) => {
+    if (lang === 'km' && ruleId in t.rules) {
+      const mapped = t.rules[ruleId as RuleId];
+      if (mapped && typeof mapped === 'object') return mapped;
+    }
+    return fallback;
+  };
+
+  const localizedNote = lang === 'km' ? t.rules.note : server?.rulesNote || t.rules.note;
+  const localizedWarning = lang === 'km' ? t.rules.warning : server?.rulesWarning || t.rules.warning;
 
   return (
     <main className="pb-20">
-      {/* ── Centered Gaming Portal Hero (CLUBKHMER only, no Updated timestamp) ── */}
+      {/* ── Centered Gaming Portal Hero ── */}
       <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-b from-[#e8f8fd] via-white to-white dark:border-slate-800 dark:from-[#082433] dark:via-[#0B1218] dark:to-[#0B1218]">
         <div className="portal-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
 
@@ -74,7 +92,7 @@ export function HomePage({
             CLUBKHMER
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-600 sm:text-[17px] dark:text-slate-300">
-            {server?.tagline ?? 'Official CLUBKHMER Minecraft community server.'}
+            {lang === 'km' ? ht.defaultTagline : server?.tagline ?? ht.defaultTagline}
           </p>
 
           {/* Actions + Real-Time Online Count */}
@@ -85,7 +103,7 @@ export function HomePage({
               className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg bg-[#007496] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#045e7a] dark:bg-[#00b4df] dark:text-slate-950 dark:hover:bg-[#1abce3] whitespace-nowrap shrink-0"
             >
               <ShoppingBag className="h-4 w-4" />
-              <span>Open Store</span>
+              <span>{ht.openStore}</span>
             </button>
             <button
               type="button"
@@ -95,9 +113,9 @@ export function HomePage({
               <Users className="h-4 w-4" />
               <span className="font-mono tabular-nums" data-testid="realtime-player-count">
                 {loading
-                  ? '— Online'
+                  ? ht.onlineLoading
                   : isOnline
-                    ? `${onlinePlayers} / ${maxPlayers} Online`
+                    ? `${onlinePlayers} / ${maxPlayers} ${ht.onlineSuffix}`
                     : statusLabel}
               </span>
             </button>
@@ -126,14 +144,14 @@ export function HomePage({
                   </div>
                   <div className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
                     {isOnline
-                      ? `${onlinePlayers} / ${maxPlayers} players · ${server.pingMs} ms · Bedrock ${server.bedrockPort}`
-                      : `Bedrock port ${server.bedrockPort} · ${server.version}`}
+                      ? ht.playersMeta(onlinePlayers, maxPlayers, server.pingMs, server.bedrockPort)
+                      : ht.offlineMeta(server.bedrockPort, server.version)}
                   </div>
                 </div>
               </div>
               <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#e8f8fd] px-3 py-1.5 text-xs font-bold text-[#007496] transition-colors group-hover:bg-[#007496] group-hover:text-white dark:bg-[#082c3a] dark:text-[#55cceb] dark:group-hover:bg-[#00b4df] dark:group-hover:text-slate-950 whitespace-nowrap shrink-0">
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{copied ? 'Copied' : 'Copy IP'}</span>
+                <span>{copied ? t.common.copied : t.common.copyIp}</span>
               </span>
             </button>
           )}
@@ -141,10 +159,10 @@ export function HomePage({
       </section>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* ── Custom Game Modes (managed inside Admin Panel) ─────────────── */}
+        {/* ── Custom Game Modes ──────────────────────────────────────────── */}
         <section id="modes" className="scroll-mt-20 py-14">
           <h2 className="font-display-tight text-3xl font-bold text-slate-900 sm:text-4xl dark:text-white">
-            Game Modes
+            {ht.modesTitle}
           </h2>
 
           {!server || server.gameModes.length === 0 ? (
@@ -152,7 +170,7 @@ export function HomePage({
               data-testid="empty-modes"
               className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-[#111A22]/60 dark:text-slate-400"
             >
-              No game modes configured yet. Add custom game modes inside Admin Control.
+              {ht.emptyModes}
             </div>
           ) : (
             <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -174,7 +192,7 @@ export function HomePage({
                       {mode.description}
                     </p>
                     <div className="mt-4 border-t border-slate-100 pt-3 font-mono text-xs tabular-nums text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                      Capacity: {mode.maxPlayers} players
+                      {ht.capacity(mode.maxPlayers)}
                     </div>
                   </div>
                 </article>
@@ -183,22 +201,20 @@ export function HomePage({
           )}
         </section>
 
-        {/* ── Live Online Players (real sample from IP ping) ─────────────── */}
+        {/* ── Live Online Players ────────────────────────────────────────── */}
         <section className="border-t border-slate-200 py-14 dark:border-slate-800">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display-tight text-3xl font-bold text-slate-900 sm:text-4xl dark:text-white">
-              Online Players
+              {ht.onlinePlayersTitle}
             </h2>
             <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-              {isOnline ? `${onlinePlayers} online now` : statusLabel}
+              {isOnline ? ht.onlineNow(onlinePlayers) : statusLabel}
             </span>
           </div>
 
           {!server || server.activePlayers.length === 0 ? (
             <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-[#111A22]/60 dark:text-slate-400">
-              {isOnline
-                ? 'Player list is hidden or no sample names were returned by the server IP.'
-                : 'No players currently reported online from the server IP.'}
+              {isOnline ? ht.emptyPlayersOnline : ht.emptyPlayersOffline}
             </div>
           ) : (
             <div className="mt-6 flex flex-wrap gap-2">
@@ -217,69 +233,66 @@ export function HomePage({
         {/* ── Official CLUBKHMER Rules ───────────────────────────────────── */}
         <section id="rules" className="scroll-mt-20 border-t border-slate-200 py-14 dark:border-slate-800">
           <h2 className="font-display-tight text-3xl font-bold text-slate-900 sm:text-4xl dark:text-white">
-            CLUBKHMER Rules
+            {ht.rulesTitle}
           </h2>
 
           <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {server?.rules.map((rule, index) => (
-              <div
-                key={rule.id}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A22]"
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-                    <span className="font-mono font-semibold tabular-nums text-[#007496] dark:text-[#1abce3]">
-                      Rule {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span>{rule.category}</span>
+            {server?.rules.map((rule, index) => {
+              const r = getLocalizedRule(rule.id, rule);
+              return (
+                <div
+                  key={rule.id}
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111A22]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                      <span className="font-mono font-semibold tabular-nums text-[#007496] dark:text-[#1abce3]">
+                        {ht.ruleLabel(String(index + 1).padStart(2, '0'))}
+                      </span>
+                      <span>{r.category}</span>
+                    </div>
+                    <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
+                      {r.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                      {r.detail}
+                    </p>
                   </div>
-                  <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-white">
-                    {rule.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                    {rule.detail}
-                  </p>
+                  <div className="mt-4 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                    {ht.penaltyLabel(r.severity)}
+                  </div>
                 </div>
-                <div className="mt-4 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:text-slate-400">
-                  Penalty: {rule.severity}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          {(server?.rulesNote || server?.rulesWarning) && (
-            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-              {server.rulesNote && (
-                <div className="flex items-start gap-3 rounded-xl border border-[#00b4df]/30 bg-[#e8f8fd] p-5 dark:border-[#00b4df]/25 dark:bg-[#082433]">
-                  <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#007496] dark:text-[#1abce3]" />
-                  <div>
-                    <div className="text-sm font-bold text-slate-900 dark:text-white">Note</div>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                      {server.rulesNote}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {server.rulesWarning && (
-                <div className="flex items-start gap-3 rounded-xl border border-amber-300/70 bg-amber-50 p-5 dark:border-amber-700/50 dark:bg-amber-950/30">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" />
-                  <div>
-                    <div className="text-sm font-bold text-slate-900 dark:text-white">Warning</div>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                      {server.rulesWarning}
-                    </p>
-                  </div>
-                </div>
-              )}
+          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="flex items-start gap-3 rounded-xl border border-[#00b4df]/30 bg-[#e8f8fd] p-5 dark:border-[#00b4df]/25 dark:bg-[#082433]">
+              <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#007496] dark:text-[#1abce3]" />
+              <div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">{ht.noteTitle}</div>
+                <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  {localizedNote}
+                </p>
+              </div>
             </div>
-          )}
+
+            <div className="flex items-start gap-3 rounded-xl border border-amber-300/70 bg-amber-50 p-5 dark:border-amber-700/50 dark:bg-amber-950/30">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" />
+              <div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">{ht.warningTitle}</div>
+                <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  {localizedWarning}
+                </p>
+              </div>
+            </div>
+          </div>
         </section>
 
-        {/* ── News & Updates (empty until posted in Admin Control) ───────── */}
+        {/* ── News & Announcements ───────────────────────────────────────── */}
         <section id="news" className="scroll-mt-20 border-t border-slate-200 py-14 dark:border-slate-800">
           <h2 className="font-display-tight text-3xl font-bold text-slate-900 sm:text-4xl dark:text-white">
-            News & Announcements
+            {ht.newsTitle}
           </h2>
 
           {articles.length === 0 ? (
@@ -287,7 +300,7 @@ export function HomePage({
               data-testid="empty-news"
               className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-[#111A22]/60 dark:text-slate-400"
             >
-              No news posted yet. Publish announcements from Admin Control.
+              {ht.emptyNews}
             </div>
           ) : (
             <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -306,7 +319,9 @@ export function HomePage({
                       {article.pinned && (
                         <>
                           <span aria-hidden="true" className="mx-1.5">·</span>
-                          <span className="font-semibold text-[#007496] dark:text-[#1abce3]">Pinned</span>
+                          <span className="font-semibold text-[#007496] dark:text-[#1abce3]">
+                            {ht.pinned}
+                          </span>
                         </>
                       )}
                     </div>
@@ -318,7 +333,7 @@ export function HomePage({
                     </p>
                   </div>
                   <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#007496] dark:text-[#1abce3]">
-                    <span>Read announcement</span>
+                    <span>{ht.readAnnouncement}</span>
                     <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                   </div>
                 </button>
