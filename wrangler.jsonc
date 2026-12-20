@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "clubkhmer-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "cd5e3864-e212-4ecb-8e60-dc2853c342c2",
       "migrations_dir": "migrations"
     }
   ]
