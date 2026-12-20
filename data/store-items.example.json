@@ -1,0 +1,19 @@
+[
+  {
+    "id": "ck-rank-example",
+    "name": "Example Rank",
+    "server": "CLUBKHMER",
+    "category": "Ranks",
+    "priceUsd": 5.0,
+    "currency": "USD",
+    "description": "Replace this example with your own CLUBKHMER rank or in-game package.",
+    "perks": [
+      "Custom chat prefix",
+      "Extra /sethome slots"
+    ],
+    "inStock": true,
+    "featured": true,
+    "badge": "Popular",
+    "deliveryNote": "Delivered after payment verification."
+  }
+]

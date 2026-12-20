@@ -1,0 +1,67 @@
+[
+  {
+    "id": "clubkhmer",
+    "slug": "CLUBKHMER",
+    "name": "CLUBKHMER",
+    "tagline": "Official CLUBKHMER Minecraft community server.",
+    "address": "play.clubkhmer.net",
+    "bedrockPort": 19132,
+    "version": "1.20.4 – 1.21.4",
+    "region": "Singapore",
+    "status": "online",
+    "baseOnline": 0,
+    "maxPlayers": 0,
+    "pingMs": 0,
+    "uptimePercent": 100,
+    "discordUrl": "",
+    "description": "Java & Bedrock crossplay offline-mode server. Cracked accounts register in-game; Premium Java and Bedrock accounts join without login.",
+    "gameModes": [],
+    "rules": [
+      {
+        "id": "ck-r1",
+        "category": "Community",
+        "title": "Respect Everyone",
+        "detail": "To keep our community good, please respect each other, respect everyone's privacy, and don't scam anyone.",
+        "severity": "Kick / Ban"
+      },
+      {
+        "id": "ck-r2",
+        "category": "Chat",
+        "title": "No Hate Speech",
+        "detail": "Chatting is free for everyone, but inappropriate or degrading words are prohibited.",
+        "severity": "Mute / Ban"
+      },
+      {
+        "id": "ck-r3",
+        "category": "Behavior",
+        "title": "No Conflicting",
+        "detail": "Disrupting others and messing with the server are not allowed here.",
+        "severity": "Kick / Ban"
+      },
+      {
+        "id": "ck-r4",
+        "category": "Chat",
+        "title": "No Spamming",
+        "detail": "Do not make anything spamming here.",
+        "severity": "Mute / Kick"
+      },
+      {
+        "id": "ck-r5",
+        "category": "Promotion",
+        "title": "No Advertising",
+        "detail": "Advertising or promoting is not allowed if it is not related to ClubKhmer.",
+        "severity": "Mute / Ban"
+      },
+      {
+        "id": "ck-r6",
+        "category": "Fair Play",
+        "title": "No Cheating",
+        "detail": "Doing anything involving cheating is not allowed.",
+        "severity": "Ban"
+      }
+    ],
+    "rulesNote": "We reserve the right to modify these rules at any time with or without announcing you.",
+    "rulesWarning": "Breaking the rules results in kicking, temporary banning or permanent banning.",
+    "activePlayers": []
+  }
+]

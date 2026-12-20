@@ -1,0 +1,6 @@
+{
+  "name": "CLUBKHMER & KHMER GAMING",
+  "description": "Official server showcase, live player counts, rules, news, in-game store with custom payments, and custom-authenticated admin control portal for CLUBKHMER and KHMER GAMING.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

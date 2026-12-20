@@ -1,0 +1,74 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Barlow Condensed", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* CLUBKHMER logo-derived blue accent scale */
+  --color-brand-50: #e8f8fd;
+  --color-brand-100: #ccf0fa;
+  --color-brand-200: #99e1f5;
+  --color-brand-300: #55cceb;
+  --color-brand-400: #1abce3;
+  --color-brand-500: #00b4df;
+  --color-brand-600: #0092b8;
+  --color-brand-700: #007496;
+  --color-brand-800: #045e7a;
+  --color-brand-900: #074c64;
+  --color-brand-950: #053143;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-white text-slate-900 dark:bg-[#0B1218] dark:text-slate-100 transition-colors duration-200;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.font-display-tight {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+
+.ck-long-shadow {
+  box-shadow: 6px 6px 0 0 rgba(0, 137, 172, 0.25);
+}
+
+.dark .ck-long-shadow {
+  box-shadow: 6px 6px 0 0 rgba(0, 180, 223, 0.16);
+}
+
+.portal-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(0, 116, 150, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 116, 150, 0.08) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.dark .portal-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(0, 180, 223, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 180, 223, 0.09) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
